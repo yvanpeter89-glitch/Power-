@@ -4,11 +4,17 @@ export function getPlayer(userId) {
   if (!players.has(userId)) {
     players.set(userId, {
       id: userId,
+      name: null,
+      alignment: null, // "Héros" | "Vilain" | "Neutre"
+      powerId: null,
+      mimickedPowerId: null,
+      lastPerk: null,
       zone: "downtown",
-      hp: 100,
-      energy: 50,
-      karma: 0,
-      powerId: "titanic_strength"
+      energy: 100,
+      maxEnergy: 100,
+      credits: 100,
+      reputation: 0,
+      setupStep: "name" // "name" | "alignment" | "power" | "done"
     });
   }
   return players.get(userId);
