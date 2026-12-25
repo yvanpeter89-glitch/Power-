@@ -3,6 +3,8 @@ import { getPlayer, savePlayer } from "./db.js";
 import { getZone, powers } from "./game/world.js";
 import { getZoneNpcs, getNpcById, TOTAL_WORLD_NPCS } from "./game/npcs.js";
 import { useWorldPower } from "./game/powersEngine.js";
+import { startHealthServer } from "./health.js";
+import { renderZoneCard, renderNpcCard } from "./game/ui.js";
 
 const token = process.env.BOT_TOKEN;
 if (!token) throw new Error("BOT_TOKEN manquant");
@@ -60,9 +62,8 @@ bot.command("start", async (ctx) => {
   }
   const zone = getZone(player.zone);
   await ctx.reply(
-    `🏙️ *${zone.name}* (Monde ouvert • ${TOTAL_WORLD_NPCS} PNJ)\n` +
-      `Joueur : *${player.name}* (${player.alignment}) | ⚡ ${player.energy}/${player.maxEnergy} | 💳 ${player.credits}`,
-    { parse_mode: "Markdown", reply_markup: mainMenuKeyboard(zone) }
+    renderZoneCard(zone, player, TOTAL_WORLD_NPCS),
+    { parse_mode: "HTML", reply_markup: mainMenuKeyboard(zone) }
   );
 });
 
@@ -148,8 +149,8 @@ bot.callbackQuery("world", async (ctx) => {
   const zone = getZone(player.zone);
   await ctx.answerCallbackQuery();
   await ctx.editMessageText(
-    `🏙️ *${zone.name}* | ⚡ ${player.energy}/${player.maxEnergy} | 💳 ${player.credits}`,
-    { parse_mode: "Markdown", reply_markup: mainMenuKeyboard(zone) }
+    renderZoneCard(zone, player, TOTAL_WORLD_NPCS),
+    { parse_mode: "HTML", reply_markup: mainMenuKeyboard(zone) }
   );
 });
 
@@ -195,10 +196,8 @@ bot.callbackQuery(/^npc_view:(\d+)$/, async (ctx) => {
     .text("⬅️ Liste PNJ", "npcs:0");
   await ctx.answerCallbackQuery();
   await ctx.editMessageText(
-    `👤 *${npc.name}* (#${npc.id})\n` +
-      `Rôle : ${npc.role} | Faction : ${npc.faction} | Humeur : ${npc.mood}\n` +
-      `Pouvoir : ${npc.hasPower ? "Oui (masqué)" : "Aucun détecté à l'œil nu"}`,
-    { parse_mode: "Markdown", reply_markup: kb }
+    renderNpcCard(npc),
+    { parse_mode: "HTML", reply_markup: kb }
   );
 });
 
@@ -222,4 +221,5 @@ bot.callbackQuery(/^power_target:([^:]+):(\d+)$/, async (ctx) => {
   await ctx.reply(res.text, { parse_mode: "Markdown" });
 });
 
+startHealthServer();
 bot.start();
