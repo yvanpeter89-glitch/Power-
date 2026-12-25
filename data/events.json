@@ -1,0 +1,4 @@
+[
+  { "id": "heist", "text": "Un braquage éclate près d'une banque. Tu interviens ?", "karmaDelta": 5 },
+  { "id": "drone_alert", "text": "Un drone de surveillance scanne la rue.", "karmaDelta": 0 }
+]

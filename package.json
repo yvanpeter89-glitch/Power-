@@ -1,0 +1,12 @@
+{
+  "name": "power-rpg-bot",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/bot.js",
+  "scripts": {
+    "start": "node src/bot.js"
+  },
+  "dependencies": {
+    "grammy": "^1.30.0"
+  }
+}

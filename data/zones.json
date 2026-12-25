@@ -1,0 +1,7 @@
+[
+  { "id": "downtown", "name": "Centre-ville", "danger": 1, "exits": ["docks", "metro"] },
+  { "id": "docks", "name": "Dock industriel", "danger": 2, "exits": ["downtown", "abandoned_lab"] },
+  { "id": "metro", "name": "Métro souterrain", "danger": 2, "exits": ["downtown", "upper_district"] },
+  { "id": "abandoned_lab", "name": "Laboratoire abandonné", "danger": 4, "exits": ["docks"] },
+  { "id": "upper_district", "name": "Quartier haut", "danger": 3, "exits": ["metro"] }
+]

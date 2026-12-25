@@ -1,0 +1,11 @@
+[
+  {
+    "id": "titanic_strength",
+    "name": "Force titanique",
+    "category": "force",
+    "energyCost": 15,
+    "cooldown": 1,
+    "effect": "heavy_melee",
+    "advantage": "+40% dégâts au corps-à-corps, ouvre les portes verrouillées de force"
+  }
+]
