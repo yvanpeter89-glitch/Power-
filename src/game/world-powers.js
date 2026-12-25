@@ -1,6 +1,15 @@
-import { getZoneNpcs, getNpcById } from "./npcs.js";
+import { getZoneNpcs, getZoneNpcById } from "./npcs.js";
 
 export function useWorldPower(player, power, zoneId, targetNpcId = null) {
+  const targetNpc = targetNpcId === null ? null : getZoneNpcById(zoneId, targetNpcId);
+  if (targetNpcId !== null && !targetNpc) {
+    return { ok: false, text: "Ce PNJ n'est pas visible dans ton secteur." };
+  }
+
+  if (power.id === "power_mimicry" && targetNpc && !targetNpc.hasPower) {
+    return { ok: false, text: `${targetNpc.name} ne possède aucun pouvoir à copier.` };
+  }
+
   if (player.energy < power.energyCost) {
     return { ok: false, text: `Énergie insuffisante (${player.energy}/${power.energyCost}).` };
   }
@@ -11,7 +20,7 @@ export function useWorldPower(player, power, zoneId, targetNpcId = null) {
   // Télépathie : lire les pensées de 2 PNJ différents + révéler certaines stats
   if (power.id === "telepathy") {
     const zoneNpcs = getZoneNpcs(zoneId, 6);
-    const primary = targetNpcId !== null ? getNpcById(targetNpcId) : zoneNpcs[0];
+    const primary = targetNpc || zoneNpcs[0];
     const secondary = zoneNpcs.find((n) => n.id !== primary.id) || zoneNpcs[1];
 
     return {
@@ -27,7 +36,7 @@ export function useWorldPower(player, power, zoneId, targetNpcId = null) {
   // Vision thermique / X : stats et statut de pouvoir d'un PNJ
   if (power.id === "thermal_xray_vision") {
     const zoneNpcs = getZoneNpcs(zoneId, 6);
-    const npc = targetNpcId !== null ? getNpcById(targetNpcId) : zoneNpcs[0];
+    const npc = targetNpc || zoneNpcs[0];
     return {
       ok: true,
       text:
@@ -39,7 +48,7 @@ export function useWorldPower(player, power, zoneId, targetNpcId = null) {
 
   // Mimétisme : copier temporairement le pouvoir d'un PNJ méta de la zone
   if (power.id === "power_mimicry") {
-    const meta = getZoneNpcs(zoneId, 12).find((n) => n.hasPower);
+    const meta = targetNpc || getZoneNpcs(zoneId, 12).find((n) => n.hasPower);
     if (meta) {
       player.mimickedPowerId = meta.power.id;
       return {
@@ -47,6 +56,16 @@ export function useWorldPower(player, power, zoneId, targetNpcId = null) {
         text: `🧬 *Mimétisme* : tu as copié *${meta.power.name}* sur *${meta.name}*.`
       };
     }
+  }
+
+  if (targetNpc) {
+    return {
+      ok: true,
+      text:
+        `✨ *${power.name}* activé sur *${targetNpc.name}* (-${power.energyCost} EN).\n` +
+        `${power.advantage}\n` +
+        `${targetNpc.name} réagit avec ${targetNpc.mood.toLowerCase()}.`
+    };
   }
 
   // Effet générique monde ouvert (exploration, rumeurs, crédits)

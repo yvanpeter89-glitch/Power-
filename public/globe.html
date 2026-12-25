@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#07111f">
+    <title>Globe — Power RPG</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #07111f;
+        color: #e8f2ff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(ellipse at 50% 38%, rgba(24, 85, 131, .28), transparent 47%),
+          linear-gradient(160deg, #0b1a2d, #050a12 75%);
+      }
+      main { width: min(100%, 760px); margin: 0 auto; padding: 18px 16px 28px; }
+      header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      h1 { margin: 0; font-size: 1.25rem; letter-spacing: .02em; }
+      .count { color: #9ab1ca; font-size: .85rem; white-space: nowrap; }
+      .hint { color: #9ab1ca; margin: 8px 0 0; font-size: .9rem; }
+      #globe-wrap {
+        position: relative;
+        width: min(100%, 72vh, 620px);
+        aspect-ratio: 1;
+        margin: 10px auto 14px;
+        touch-action: none;
+        user-select: none;
+      }
+      canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+      canvas:active { cursor: grabbing; }
+      .loading {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: #9ab1ca;
+        pointer-events: none;
+      }
+      .card {
+        border: 1px solid rgba(156, 191, 224, .2);
+        border-radius: 16px;
+        padding: 16px;
+        background: rgba(10, 23, 39, .86);
+        box-shadow: 0 14px 45px rgba(0, 0, 0, .24);
+      }
+      .zone-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+      h2 { margin: 0; font-size: 1.1rem; }
+      #danger { color: #ffba70; font-size: .85rem; white-space: nowrap; }
+      #coordinates, #travel-info { color: #9ab1ca; font-size: .9rem; margin: 7px 0 0; }
+      #travel { display: none; width: 100%; border: 0; border-radius: 11px; padding: 13px; margin-top: 14px;
+        color: #06111e; background: #69d6ff; font: inherit; font-weight: 750; cursor: pointer; }
+      #travel:disabled { cursor: default; opacity: .45; }
+      #status { min-height: 1.25rem; margin: 10px 0 0; color: #ffbb9f; font-size: .85rem; }
+      .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 13px; color: #9ab1ca; font-size: .78rem; }
+      .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dot); }
+      @media (max-width: 420px) { main { padding: 14px 12px 22px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>🌍 Globe interactif</h1>
+        <span class="count" id="count">Chargement…</span>
+      </header>
+      <p class="hint">Fais glisser pour tourner la planète. Touche un point pour voir la zone.</p>
+      <div id="globe-wrap">
+        <canvas id="globe" aria-label="Globe 3D interactif des zones"></canvas>
+        <div class="loading" id="loading">Chargement des zones…</div>
+      </div>
+      <section class="card" aria-live="polite">
+        <div class="zone-title"><h2 id="name">Sélectionne une zone</h2><span id="danger"></span></div>
+        <p id="coordinates"></p>
+        <p id="travel-info"></p>
+        <button id="travel" type="button">Voyager ici</button>
+        <p id="status"></p>
+        <div class="legend">
+          <span style="--dot:#55d7ff">Ta position</span>
+          <span style="--dot:#ffd166">Zone sélectionnée</span>
+          <span style="--dot:#7ee0ac">Zones voisines</span>
+          <span style="--dot:#ff8978">Zones dangereuses</span>
+        </div>
+      </section>
+    </main>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+      const canvas = document.querySelector("#globe");
+      const context = canvas.getContext("2d");
+      const wrap = document.querySelector("#globe-wrap");
+      const telegram = window.Telegram?.WebApp;
+      const queryZone = new URLSearchParams(location.search).get("zone");
+      const currentZoneId = queryZone || "";
+      const points = [];
+      let zones = [];
+      let selectedZone = null;
+      let currentZone = null;
+      let yaw = -0.5;
+      let pitch = 0.18;
+      let drag = null;
+      let pixelRatio = 1;
+
+      if (telegram) {
+        telegram.ready();
+        telegram.expand();
+      }
+
+      function resize() {
+        const rect = wrap.getBoundingClientRect();
+        pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * pixelRatio);
+        canvas.height = Math.round(rect.height * pixelRatio);
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        draw();
+      }
+
+      function project(zone, center, radius) {
+        const lat = zone.latitude * Math.PI / 180;
+        const lon = zone.longitude * Math.PI / 180;
+        const x = Math.cos(lat) * Math.cos(lon);
+        const y = Math.sin(lat);
+        const z = Math.cos(lat) * Math.sin(lon);
+        const x1 = x * Math.cos(yaw) + z * Math.sin(yaw);
+        const z1 = -x * Math.sin(yaw) + z * Math.cos(yaw);
+        const y2 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
+        const z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch);
+        return { x: center + x1 * radius, y: center - y2 * radius, depth: z2 };
+      }
+
+      function gridLine(coords, center, radius) {
+        context.beginPath();
+        let segmentOpen = false;
+        for (const [lat, lon] of coords) {
+          const p = project({ latitude: lat, longitude: lon }, center, radius);
+          if (p.depth > 0) {
+            if (!segmentOpen) context.moveTo(p.x, p.y);
+            else context.lineTo(p.x, p.y);
+            segmentOpen = true;
+          } else {
+            segmentOpen = false;
+          }
+        }
+        context.stroke();
+      }
+
+      function draw() {
+        if (!zones.length) return;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (!width || !height) return;
+        context.clearRect(0, 0, width, height);
+        const center = Math.min(width, height) / 2;
+        const radius = center * 0.83;
+
+        const glow = context.createRadialGradient(center, center, radius * 0.74, center, center, radius * 1.2);
+        glow.addColorStop(0, "rgba(26, 105, 151, .15)");
+        glow.addColorStop(1, "rgba(35, 123, 176, 0)");
+        context.fillStyle = glow;
+        context.beginPath();
+        context.arc(center, center, radius * 1.2, 0, Math.PI * 2);
+        context.fill();
+
+        const sphere = context.createRadialGradient(center - radius * .35, center - radius * .42, radius * .08, center, center, radius);
+        sphere.addColorStop(0, "#153d5e");
+        sphere.addColorStop(.68, "#0b2944");
+        sphere.addColorStop(1, "#061727");
+        context.fillStyle = sphere;
+        context.beginPath();
+        context.arc(center, center, radius, 0, Math.PI * 2);
+        context.fill();
+        context.save();
+        context.beginPath();
+        context.arc(center, center, radius, 0, Math.PI * 2);
+        context.clip();
+        context.strokeStyle = "rgba(145, 204, 237, .16)";
+        context.lineWidth = 1;
+        for (let lat = -60; lat <= 60; lat += 30) {
+          gridLine(Array.from({ length: 145 }, (_, i) => [lat, i * 2.5]), center, radius);
+        }
+        for (let lon = 0; lon < 360; lon += 30) {
+          gridLine(Array.from({ length: 73 }, (_, i) => [-90 + i * 2.5, lon]), center, radius);
+        }
+
+        points.length = 0;
+        const sorted = zones.map((zone) => ({ zone, point: project(zone, center, radius) }))
+          .sort((a, b) => a.point.depth - b.point.depth);
+        for (const { zone, point } of sorted) {
+          const isSelected = selectedZone?.id === zone.id;
+          const isCurrent = currentZone?.id === zone.id;
+          const isNeighbor = currentZone?.exits.includes(zone.id);
+          const color = isCurrent ? "#55d7ff" : isSelected ? "#ffd166" : isNeighbor ? "#7ee0ac" : zone.danger >= 4 ? "#ff8978" : "#92b3cd";
+          const size = isCurrent || isSelected ? 4.2 : isNeighbor ? 3 : 2.1;
+          context.globalAlpha = point.depth > 0 ? 0.95 : 0.22;
+          context.fillStyle = color;
+          context.beginPath();
+          context.arc(point.x, point.y, size, 0, Math.PI * 2);
+          context.fill();
+          if (isCurrent || isSelected) {
+            context.strokeStyle = color;
+            context.lineWidth = 1;
+            context.beginPath();
+            context.arc(point.x, point.y, size + 4, 0, Math.PI * 2);
+            context.stroke();
+          }
+          points.push({ zone, x: point.x, y: point.y, depth: point.depth });
+        }
+        context.globalAlpha = 1;
+        context.restore();
+        context.strokeStyle = "rgba(99, 193, 240, .48)";
+        context.lineWidth = 1;
+        context.beginPath();
+        context.arc(center, center, radius, 0, Math.PI * 2);
+        context.stroke();
+      }
+
+      function selectZone(zone) {
+        selectedZone = zone;
+        const isNeighbor = currentZone?.exits.includes(zone.id);
+        document.querySelector("#name").textContent = zone.name;
+        document.querySelector("#danger").textContent = `Menace ${"◆".repeat(zone.danger)}`;
+        document.querySelector("#coordinates").textContent =
+          `${zone.latitude.toFixed(1)}° latitude · ${zone.longitude.toFixed(1)}° longitude · ${zone.id}`;
+        document.querySelector("#travel-info").textContent = zone.id === currentZone?.id
+          ? "Tu te trouves déjà dans cette zone."
+          : isNeighbor ? "Zone voisine accessible depuis ta position." : "Cette zone n'est pas accessible directement.";
+        const button = document.querySelector("#travel");
+        button.style.display = telegram ? "block" : "none";
+        button.disabled = !isNeighbor || !telegram;
+        document.querySelector("#status").textContent = !telegram && isNeighbor
+          ? "Ouvre le globe depuis le bouton Telegram pour voyager."
+          : "";
+        draw();
+      }
+
+      function canvasPosition(event) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      }
+
+      canvas.addEventListener("pointerdown", (event) => {
+        drag = { ...canvasPosition(event), yaw, pitch, moved: false };
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        if (!drag) return;
+        const position = canvasPosition(event);
+        const dx = position.x - drag.x;
+        const dy = position.y - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+        yaw = drag.yaw + dx / Math.max(120, canvas.clientWidth) * Math.PI * 2;
+        pitch = Math.max(-1.25, Math.min(1.25, drag.pitch + dy / Math.max(120, canvas.clientHeight) * Math.PI));
+        draw();
+      });
+      canvas.addEventListener("pointerup", (event) => {
+        if (!drag) return;
+        if (!drag.moved) {
+          const position = canvasPosition(event);
+          const nearest = points
+            .filter((point) => point.depth > 0)
+            .map((point) => ({ ...point, distance: Math.hypot(point.x - position.x, point.y - position.y) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+          if (nearest && nearest.distance < 18) selectZone(nearest.zone);
+        }
+        drag = null;
+      });
+      canvas.addEventListener("pointercancel", () => { drag = null; });
+
+      document.querySelector("#travel").addEventListener("click", () => {
+        if (!telegram || !selectedZone || !currentZone?.exits.includes(selectedZone.id)) return;
+        telegram.sendData(selectedZone.id);
+      });
+      window.addEventListener("resize", resize);
+
+      fetch("/api/zones")
+        .then((response) => {
+          if (!response.ok) throw new Error("Impossible de charger les zones.");
+          return response.json();
+        })
+        .then((data) => {
+          zones = data;
+          currentZone = zones.find((zone) => zone.id === currentZoneId) || zones[0];
+          selectedZone = currentZone;
+          document.querySelector("#count").textContent = `${zones.length} zones`;
+          document.querySelector("#loading").remove();
+          resize();
+          selectZone(currentZone);
+        })
+        .catch((error) => {
+          document.querySelector("#loading").textContent = error.message;
+          document.querySelector("#status").textContent = error.message;
+        });
+    </script>
+  </body>
+</html>
