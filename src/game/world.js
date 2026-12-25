@@ -86,6 +86,10 @@ export function getZone(zoneId) {
   };
 }
 
+export function getZones() {
+  return globeNodes.map((node) => getZone(node.id));
+}
+
 export function rollEvent() {
   return events[Math.floor(Math.random() * events.length)];
 }

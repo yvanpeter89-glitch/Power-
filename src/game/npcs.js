@@ -92,3 +92,7 @@ export function getZoneNpcs(zoneId, count = 6, page = 0) {
   }
   return list;
 }
+
+export function getZoneNpcById(zoneId, npcId) {
+  return getZoneNpcs(zoneId).find((npc) => npc.id === npcId) || null;
+}

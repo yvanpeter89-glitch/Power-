@@ -1,12 +1,16 @@
 import http from "node:http";
+import { readFileSync } from "node:fs";
+import { getZones } from "./game/world.js";
 
 const startTime = Date.now();
+const globePage = readFileSync(new URL("../public/globe.html", import.meta.url));
 
 export function startHealthServer(serviceName = "power-rpg-bot") {
   const port = Number(process.env.PORT || 3000);
 
   const server = http.createServer((req, res) => {
-    if (req.url === "/health" || req.url === "/") {
+    const requestUrl = new URL(req.url || "/", "http://localhost");
+    if (requestUrl.pathname === "/health" || requestUrl.pathname === "/") {
       const rssMb = Math.round(process.memoryUsage().rss / 1024 / 1024);
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       res.end(
@@ -17,6 +21,27 @@ export function startHealthServer(serviceName = "power-rpg-bot") {
           rssMb
         })
       );
+      return;
+    }
+    if (requestUrl.pathname === "/globe") {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache"
+      });
+      res.end(globePage);
+      return;
+    }
+    if (requestUrl.pathname === "/api/zones") {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=3600"
+      });
+      res.end(JSON.stringify(getZones()));
+      return;
+    }
+    if (requestUrl.pathname === "/favicon.ico") {
+      res.writeHead(204);
+      res.end();
       return;
     }
     res.writeHead(404);

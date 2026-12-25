@@ -16,6 +16,7 @@ export function getPlayer(userId) {
       maxEnergy: 100,
       credits: 100,
       reputation: 0,
+      combat: null,
       gameDate: createGameDate(),
       setupStep: "name" // "name" | "alignment" | "power" | "done"
     });
