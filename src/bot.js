@@ -11,7 +11,8 @@ import { advanceGameDay, formatGameDate } from "./game/calendar.js";
 const token = process.env.BOT_TOKEN;
 if (!token) throw new Error("BOT_TOKEN manquant");
 
-const webAppBaseUrl = process.env.WEBAPP_URL ? new URL(process.env.WEBAPP_URL) : null;
+const webAppPublicUrl = process.env.WEBAPP_URL || process.env.RENDER_EXTERNAL_URL;
+const webAppBaseUrl = webAppPublicUrl ? new URL(webAppPublicUrl) : null;
 if (webAppBaseUrl && webAppBaseUrl.protocol !== "https:") {
   throw new Error("WEBAPP_URL doit utiliser HTTPS pour Telegram.");
 }
