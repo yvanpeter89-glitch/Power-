@@ -1,3 +1,5 @@
+import { formatGameDate } from "./calendar.js";
+
 export function bar(value, max = 100, size = 8, full = "🟩", empty = "⬜") {
   const ratio = Math.max(0, Math.min(1, value / Math.max(1, max)));
   const filled = Math.round(ratio * size);
@@ -17,11 +19,28 @@ export function renderZoneCard(zone, player, totalNpcs) {
   return [
     `╔══════════════════════╗`,
     `║  🌆 <b>${escapeHtml(zone.name.toUpperCase())}</b>`,
+    `║  🌐 ${zone.latitude.toFixed(1)}°, ${zone.longitude.toFixed(1)}°`,
     `║  Menace : ${dangerDots}  •  PNJ : ${totalNpcs}`,
     `╚══════════════════════╝`,
     `${meta.tag} <b>${escapeHtml(player.name || "Inconnu")}</b> · <i>${meta.badge}</i>`,
     `⚡ Énergie : ${bar(player.energy, player.maxEnergy, 8, "🟦", "⬜")} <b>${player.energy}/${player.maxEnergy}</b>`,
-    `💳 Crédits : <b>${player.credits}</b>  |  🌟 Rép : <b>${player.reputation}</b>`
+    `💳 Crédits : <b>${player.credits}</b>  |  🌟 Rép : <b>${player.reputation}</b>`,
+    `📅 ${formatGameDate(player.gameDate)}`
+  ].join("\n");
+}
+
+export function renderGlobeMap(zone, exits) {
+  const nearby = exits.map((destination) =>
+    `• <b>${escapeHtml(destination.name)}</b> — ${destination.latitude.toFixed(1)}°, ${destination.longitude.toFixed(1)}°`
+  );
+
+  return [
+    `🌐 <b>Globe procédural — 500 zones</b>`,
+    `Position : <b>${escapeHtml(zone.name)}</b>`,
+    `Coordonnées : ${zone.latitude.toFixed(1)}° latitude, ${zone.longitude.toFixed(1)}° longitude`,
+    ``,
+    `<b>Zones accessibles :</b>`,
+    ...nearby
   ].join("\n");
 }
 

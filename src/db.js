@@ -1,3 +1,5 @@
+import { createGameDate } from "./game/calendar.js";
+
 const players = new Map();
 
 export function getPlayer(userId) {
@@ -14,6 +16,7 @@ export function getPlayer(userId) {
       maxEnergy: 100,
       credits: 100,
       reputation: 0,
+      gameDate: createGameDate(),
       setupStep: "name" // "name" | "alignment" | "power" | "done"
     });
   }

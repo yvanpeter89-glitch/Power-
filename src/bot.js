@@ -4,7 +4,8 @@ import { getZone, powers } from "./game/world.js";
 import { getZoneNpcs, getNpcById, TOTAL_WORLD_NPCS } from "./game/npcs.js";
 import { useWorldPower } from "./game/powersEngine.js";
 import { startHealthServer } from "./health.js";
-import { renderZoneCard, renderNpcCard } from "./game/ui.js";
+import { renderGlobeMap, renderZoneCard, renderNpcCard } from "./game/ui.js";
+import { advanceGameDay, formatGameDate } from "./game/calendar.js";
 
 const token = process.env.BOT_TOKEN;
 if (!token) throw new Error("BOT_TOKEN manquant");
@@ -16,6 +17,9 @@ function mainMenuKeyboard(zone) {
   zone.exits.forEach((exit) => kb.text(`🧭 ${exit}`, `move:${exit}`).row());
   kb.text("👥 PNJ du secteur", "npcs:0")
     .text("⚡ Utiliser pouvoir", "use_power")
+    .row()
+    .text("🌐 Carte du globe", "globe")
+    .text("📅 Calendrier", "calendar")
     .row()
     .text("🧍 Profil / Menu", "menu");
   return kb;
@@ -90,7 +94,8 @@ bot.callbackQuery("menu", async (ctx) => {
   await ctx.editMessageText(
     `🧍 *${player.name || "Sans nom"}* — *${player.alignment || "?"}*\n` +
       `Pouvoir : *${power ? power.name : "Aucun"}*\n` +
-      `Énergie : ${player.energy}/${player.maxEnergy} | Crédits : ${player.credits} | Réputation : ${player.reputation}`,
+      `Énergie : ${player.energy}/${player.maxEnergy} | Crédits : ${player.credits} | Réputation : ${player.reputation}\n` +
+      `Date : ${formatGameDate(player.gameDate)}`,
     { parse_mode: "Markdown", reply_markup: kb }
   );
 });
@@ -154,17 +159,41 @@ bot.callbackQuery("world", async (ctx) => {
   );
 });
 
+bot.callbackQuery("calendar", async (ctx) => {
+  const player = getPlayer(ctx.from.id);
+  await ctx.answerCallbackQuery();
+  await ctx.editMessageText(`📅 *Calendrier du monde*\nDate : *${formatGameDate(player.gameDate)}*`, {
+    parse_mode: "Markdown",
+    reply_markup: new InlineKeyboard().text("⬅️ Retour au monde", "world")
+  });
+});
+
+bot.callbackQuery("globe", async (ctx) => {
+  const player = getPlayer(ctx.from.id);
+  const zone = getZone(player.zone);
+  const destinations = zone.exits.map((exit) => getZone(exit));
+  const kb = new InlineKeyboard();
+  destinations.forEach((destination) => kb.text(`🧭 ${destination.name}`, `move:${destination.id}`).row());
+  kb.text("⬅️ Retour au monde", "world");
+  await ctx.answerCallbackQuery();
+  await ctx.editMessageText(renderGlobeMap(zone, destinations), {
+    parse_mode: "HTML",
+    reply_markup: kb
+  });
+});
+
 bot.callbackQuery(/^move:(.+)$/, async (ctx) => {
   const player = getPlayer(ctx.from.id);
   const power = powers.find((p) => p.id === player.powerId);
   const moveCost = power?.id === "aerokinesis" ? 2 : 5;
   player.zone = ctx.match[1];
   player.energy = Math.min(player.maxEnergy, Math.max(0, player.energy - moveCost) + 3);
+  advanceGameDay(player);
   savePlayer(player);
   const zone = getZone(player.zone);
   await ctx.answerCallbackQuery();
   await ctx.editMessageText(
-    `Tu arrives à *${zone.name}* (-${moveCost} EN de trajet, +3 régén.).`,
+    `Tu arrives à *${zone.name}* (-${moveCost} EN de trajet, +3 régén.).\n📅 ${formatGameDate(player.gameDate)}`,
     { parse_mode: "Markdown", reply_markup: mainMenuKeyboard(zone) }
   );
 });
@@ -206,6 +235,7 @@ bot.callbackQuery("use_power", async (ctx) => {
   const activeId = player.mimickedPowerId || player.powerId;
   const power = powers.find((p) => p.id === activeId) || powers[0];
   const res = useWorldPower(player, power, player.zone, null);
+  if (res.ok) advanceGameDay(player);
   savePlayer(player);
   await ctx.answerCallbackQuery();
   await ctx.reply(res.text, { parse_mode: "Markdown" });
@@ -216,6 +246,7 @@ bot.callbackQuery(/^power_target:([^:]+):(\d+)$/, async (ctx) => {
   const power = powers.find((p) => p.id === ctx.match[1]) || powers.find((p) => p.id === player.powerId);
   const targetId = Number(ctx.match[2]);
   const res = useWorldPower(player, power, player.zone, targetId);
+  if (res.ok) advanceGameDay(player);
   savePlayer(player);
   await ctx.answerCallbackQuery();
   await ctx.reply(res.text, { parse_mode: "Markdown" });
