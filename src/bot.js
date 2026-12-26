@@ -316,4 +316,8 @@ bot.callbackQuery(/^power_target:([^:]+):(\d+)$/, async (ctx) => {
 });
 
 startHealthServer();
+bot.catch((err) => {
+  console.error("Bot error:", err.error || err);
+});
+
 bot.start();
