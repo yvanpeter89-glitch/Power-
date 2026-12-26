@@ -24,3 +24,23 @@
     { "type": "zone_hazard", "durationDays": 2 }
   ]
 }
+{
+  "meta": {
+    "zonesCount": 500,
+    "projection": "fibonacci_sphere",
+    "calendarStart": "01/01/2026"
+  },
+  "zones": [
+    {
+      "id": 0,
+      "name": "Zone-000",
+      "coords": { "lat": 18.2, "lon": -73.7, "x": 0.26, "y": 0.31, "z": -0.91 },
+      "biome": "cote",
+      "neighbors": [12, 44, 108, 215],
+      "ownerId": null,
+      "control": 0,
+      "hazards": [],
+      "poi": { "type": "ruine", "discovered": false }
+    }
+  ]
+}
