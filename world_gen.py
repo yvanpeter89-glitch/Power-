@@ -1,6 +1,5 @@
 import random
 
-
 def generate_match_world(seed=None):
     rng = random.Random(seed)
     year = rng.randint(1900, 2500)
