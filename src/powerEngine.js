@@ -1,3 +1,6 @@
+import { resolveNpcAttackScenario } from "./powerScenarios.js";
+import { getNpcCombat, setNpcCombat } from "./npcCombatState.js";
+
 /**
  * Parse une date "JJ/MM/AAAA" en objet { day, month, year }.
  */
@@ -21,24 +24,15 @@ export function parseDate(dateStr) {
   return { day, month, year };
 }
 
-/**
- * Formate { day, month, year } en "JJ/MM/AAAA".
- */
 export function formatDate({ day, month, year }) {
   return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${String(year).padStart(4, '0')}`;
 }
 
-/**
- * Convertit "JJ/MM/AAAA" en index de jour UTC (utile pour les comparaisons de cooldown).
- */
 export function toDayIndex(dateStr) {
   const { day, month, year } = parseDate(dateStr);
   return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
 }
 
-/**
- * Ajoute `daysToAdd` jours à une date "JJ/MM/AAAA" et retourne "JJ/MM/AAAA".
- */
 export function addDays(dateStr, daysToAdd) {
   if (!Number.isInteger(daysToAdd) || daysToAdd < 0) {
     throw new Error(`daysToAdd doit être un entier >= 0 : ${daysToAdd}`);
@@ -52,16 +46,6 @@ export function addDays(dateStr, daysToAdd) {
   });
 }
 
-/**
- * Résout l'utilisation d'un pouvoir sur l'état du joueur / de la partie.
- *
- * @param {object} params
- * @param {object} params.power - Définition du pouvoir (id, name, power, cooldownDays, advancesTime, effects)
- * @param {object} params.state - État mutable ou cloné ({ date, energy, hp, cooldowns: { [id]: "JJ/MM/AAAA" } })
- * @param {object} [params.target] - Cible optionnelle ({ hp, zoneId })
- * @param {number} [params.rollSuccess=1] - Valeur dans [0, 1] (ex: < accuracy pour réussir)
- * @param {number} [params.accuracy=1] - Précision dans [0, 1]
- */
 export function resolvePowerUse({
   power,
   state,
@@ -95,8 +79,8 @@ export function resolvePowerUse({
     }
   }
 
-  // 2. Vérification du coût en énergie (si défini)
-  const cost = Number(power.cost ?? 0);
+  // 2. Vérification du coût en énergie
+  const cost = Number(power.cost ?? power.energyCost ?? 0);
   const currentEnergy = Number(nextState.energy ?? 100);
   if (currentEnergy < cost) {
     return {
@@ -125,9 +109,52 @@ export function resolvePowerUse({
   nextState.energy = currentEnergy - cost;
   let nextTarget = target ? { ...target } : null;
   const appliedEffects = [];
+  let scenarioNarrative = null;
 
-  for (const effect of power.effects || []) {
-    if (effect.type === 'damage' && nextTarget) {
+  const effects = power.effects?.length
+    ? power.effects
+    : nextTarget
+      ? [{ type: 'npc_scenario' }]
+      : [];
+
+  for (const effect of effects) {
+    if (effect.type === 'npc_scenario' && nextTarget) {
+      const combat = getNpcCombat(nextTarget);
+      const scenario = resolveNpcAttackScenario(nextState, power, {
+        ...nextTarget,
+        hp: combat.hp ?? nextTarget.hp ?? 100,
+        maxHp: combat.maxHp ?? nextTarget.maxHp ?? 100,
+      });
+
+      const variance = effect.variance ?? 1;
+      const dmg = Math.max(1, Math.round(scenario.dmg * variance));
+      const nextHp = Math.max(0, (combat.hp ?? nextTarget.hp ?? 100) - dmg);
+      const ko = nextHp === 0;
+      const loot = ko ? scenario.loot : 0;
+
+      nextTarget.hp = nextHp;
+      nextTarget.status = scenario.status;
+      nextTarget.ko = ko;
+
+      setNpcCombat(nextTarget.id, {
+        hp: nextHp,
+        status: scenario.status,
+        koAt: ko ? Date.now() : null,
+      });
+
+      nextState.credits = (nextState.credits || 0) + loot;
+      nextState.reputation = (nextState.reputation || 0) + (scenario.repDelta || 0);
+      scenarioNarrative = scenario.narrative(nextState, nextTarget, dmg);
+
+      appliedEffects.push({
+        type: 'npc_scenario',
+        damage: dmg,
+        status: scenario.status,
+        ko,
+        loot,
+        repDelta: scenario.repDelta,
+      });
+    } else if (effect.type === 'damage' && nextTarget) {
       const dmg = Number(effect.value ?? power.power ?? 0);
       nextTarget.hp = Math.max(0, (nextTarget.hp ?? 100) - dmg);
       appliedEffects.push({ type: 'damage', value: dmg });
@@ -141,22 +168,26 @@ export function resolvePowerUse({
     }
   }
 
-  // 5. Avancement du calendrier d'un jour (selon la règle du README)
+  // 5. Avancement du calendrier d'un jour
   const advancesTime = power.advancesTime !== false;
   if (advancesTime) {
     nextState.date = addDays(nextState.date, 1);
   }
 
-  // 6. Pose du cooldown à partir de la nouvelle date (ou date courante)
+  // 6. Pose du cooldown à partir de la nouvelle date
   const cooldownDays = Number(power.cooldownDays ?? 0);
   if (cooldownDays > 0) {
     nextState.cooldowns[power.id] = addDays(nextState.date, cooldownDays);
   }
 
+  const message = scenarioNarrative
+    ? `${scenarioNarrative}\nDate : ${nextState.date}.`
+    : `${power.name} activé. Date : ${nextState.date}.`;
+
   return {
     ok: true,
     reason: 'SUCCESS',
-    message: `${power.name} activé. Date : ${nextState.date}.`,
+    message,
     appliedEffects,
     state: nextState,
     target: nextTarget,
