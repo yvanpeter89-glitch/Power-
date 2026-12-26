@@ -1,8 +1,10 @@
 {
   "type": "module",
-  "scripts": {
+  "scripts": 
+{
     "test": "node --test"
   }
+
 }
 
 {
@@ -10,16 +12,20 @@
   "version": "0.1.0",
   "type": "module",
   "main": "src/bot.js",
-  "scripts": {
+  "scripts": 
+{
     "start": "node src/bot.js",
     "test": "node --test"
   },
-  "dependencies": {
+  "dependencies":
+ {
     "grammy": "^1.30.0"
   }
+
 }
 
 {
+
   "id": "pulse_sismique",
   "name": "Pulsation sismique",
   "category": "attaque",
@@ -29,17 +35,20 @@
   "advancesTime": true,
   "effects": [
     { "type": "damage", "target": "enemy", "value": 35 },
-    { "type": "zone_hazard", "durationDays": 2 }
+   
+ { "type": "zone_hazard", "durationDays": 2 }
   ]
 }
 
 {
-  "meta": {
+  "meta":
+ {
     "zonesCount": 500,
     "projection": "fibonacci_sphere",
     "calendarStart": "01/01/2026"
   },
   "zones": [
+
     {
       "id": 0,
       "name": "Zone-000",
@@ -49,7 +58,8 @@
       "ownerId": null,
       "control": 0,
       "hazards": [],
-      "poi": { "type": "ruine", "discovered": false }
+      "poi": 
+{ "type": "ruine", "discovered": false }
     }
   ]
 }
