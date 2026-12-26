@@ -1,5 +1,5 @@
-// src/game/combat.js
-import { resolveNpcAttackScenario } from "./powerScenarios.js";
+// src/game/combat.jsimport { resolveNpcAttackScenario } from "./powerScenarios.js";
+
 import { getNpcCombat, setNpcCombat } from "./npcCombatState.js";
 
 export function resolveTurn(player, power, enemyHp = 60, npc = null) {
