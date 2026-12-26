@@ -14,6 +14,23 @@ if (!token) throw new Error("BOT_TOKEN manquant");
 
 const bot = new Bot(token);
 
+async function safeAnswerCallback(ctx, options) {
+  try {
+    await ctx.answerCallbackQuery(options);
+  } catch (err) {
+    const msg = String(err?.description || err?.message || "");
+    if (
+      msg.includes("query is too old") ||
+      msg.includes("query ID is invalid") ||
+      msg.includes("response timeout expired")
+    ) {
+      return;
+    }
+    throw err;
+  }
+}
+
+
 function mainMenuKeyboard(zone) {
   const kb = new InlineKeyboard();
   zone.exits.forEach((exit) => kb.text(`🧭 ${exit}`, `move:${exit}`).row());
