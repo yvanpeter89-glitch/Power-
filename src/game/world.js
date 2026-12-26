@@ -7,6 +7,30 @@ export const powers = JSON.parse(fs.readFileSync("./data/powers.json", "utf8"));
 export const TOTAL_ZONES = 500;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+const ID_ALIASES = {
+  superspeed: "supervitesse",
+  teleportation: "teleportation",
+  time_travel: "voyage_dans_le_temps",
+  flight: "vol",
+  invisibility: "invisibilite",
+  telekinesis: "telekinesie",
+  telepathy: "telepathie",
+  super_strength: "force_surhumaine",
+  invulnerability: "invulnerabilite",
+  regeneration: "regeneration",
+  pyrokinesis: "pyrokinesie",
+  cryokinesis: "cryokinesie",
+  electrokinesis: "electrokinsie",
+  hydrokinesis: "hydrokinesie",
+  geokinesis: "geokinesie",
+  aerokinesis: "aerokinesie",
+  photokinesis: "photokinesie",
+  umbrokinesis: "ombrokinesie",
+  magnetokinesis: "magnetokinesie",
+  gravikinesis: "gravikinesie"
+};
+
+
 const DISTRICTS = [
   "Secteur Nord", "Secteur Sud", "Secteur Est", "Secteur Ouest",
   "Bas-Fonds", "Quartier Haut", "Zone Portuaire", "Ceinture Industrielle",
