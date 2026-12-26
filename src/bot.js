@@ -9,37 +9,6 @@ import { advanceGameDay, formatGameDate } from "./game/calendar.js";
 import { resolveTurn } from "./game/combat.js";
 import { getNpcCombat } from "./game/npcCombatState.js";
 
-bot.callbackQuery(/^attack_npc:([^:]+):(\d+)$/, async (ctx) => {
-  const player = getPlayer(ctx.from.id);
-  const power = powers.find((p) => p.id === ctx.match[1]) || powers[0];
-  const npc = getNpcById(Number(ctx.match[2]));
-  if (!npc) {
-    await ctx.answerCallbackQuery({ text: "PNJ introuvable." });
-    return;
-  }
-
-  const prevEnergy = player.energy;
-  const combatState = getNpcCombat(npc);
-  const result = resolveTurn(player, power, combatState.maxHp ?? 60, npc);
-
-  if (player.energy === prevEnergy) {
-    await ctx.answerCallbackQuery({ text: "Énergie insuffisante.", show_alert: true });
-    return;
-  }
-
-  player.credits = (player.credits || 0) + (result.loot || 0);
-  player.reputation = (player.reputation || 0) + (result.repDelta || 0);
-
-  advanceGameDay(player);
-  savePlayer(player);
-
-  await ctx.answerCallbackQuery();
-  await ctx.reply(
-    `${result.log}\n⚡ -${result.energyCost} EN (reste ${player.energy}/${player.maxEnergy})`,
-    { parse_mode: "Markdown" }
-  );
-});
-
 const token = process.env.BOT_TOKEN;
 if (!token) throw new Error("BOT_TOKEN manquant");
 
@@ -250,7 +219,15 @@ bot.callbackQuery(/^npcs:(\d+)$/, async (ctx) => {
 bot.callbackQuery(/^npc_view:(\d+)$/, async (ctx) => {
   const player = getPlayer(ctx.from.id);
   const npc = getNpcById(Number(ctx.match[1]));
+  if (!npc) {
+    await ctx.answerCallbackQuery({ text: "PNJ introuvable." });
+    return;
+  }
+  const activePowerId = player.mimickedPowerId || player.powerId || powers[0]?.id;
+  const combatState = getNpcCombat(npc);
   const kb = new InlineKeyboard()
+    .text("⚔️ Attaquer (Pouvoir)", `attack_npc:${activePowerId}:${npc.id}`)
+    .row()
     .text("🧠 Lire pensées (Télépathie)", `power_target:telepathy:${npc.id}`)
     .row()
     .text("👁️ Scanner stats", `power_target:thermal_xray_vision:${npc.id}`)
@@ -258,8 +235,44 @@ bot.callbackQuery(/^npc_view:(\d+)$/, async (ctx) => {
     .text("⬅️ Liste PNJ", "npcs:0");
   await ctx.answerCallbackQuery();
   await ctx.editMessageText(
-    renderNpcCard(npc),
+    `${renderNpcCard(npc)}\nPV combat : <b>${combatState.hp}/${combatState.maxHp}</b>${combatState.status ? ` | État : <b>${combatState.status}</b>` : ""}`,
     { parse_mode: "HTML", reply_markup: kb }
+  );
+});
+
+bot.callbackQuery(/^attack_npc:([^:]+):(\d+)$/, async (ctx) => {
+  const player = getPlayer(ctx.from.id);
+  const power = powers.find((p) => p.id === ctx.match[1]) || powers[0];
+  const npc = getNpcById(Number(ctx.match[2]));
+  if (!npc) {
+    await ctx.answerCallbackQuery({ text: "PNJ introuvable." });
+    return;
+  }
+
+  const combatState = getNpcCombat(npc);
+  if (combatState.hp <= 0) {
+    await ctx.answerCallbackQuery({ text: `${npc.name} est déjà KO.`, show_alert: true });
+    return;
+  }
+
+  const prevEnergy = player.energy;
+  const result = resolveTurn(player, power, combatState.maxHp ?? 60, npc);
+
+  if (player.energy === prevEnergy) {
+    await ctx.answerCallbackQuery({ text: "Énergie insuffisante.", show_alert: true });
+    return;
+  }
+
+  player.credits = (player.credits || 0) + (result.loot || 0);
+  player.reputation = (player.reputation || 0) + (result.repDelta || 0);
+
+  advanceGameDay(player);
+  savePlayer(player);
+
+  await ctx.answerCallbackQuery();
+  await ctx.reply(
+    `${result.log}\n⚡ -${result.energyCost} EN (reste ${player.energy}/${player.maxEnergy})`,
+    { parse_mode: "Markdown" }
   );
 });
 
