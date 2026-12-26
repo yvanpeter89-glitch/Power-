@@ -18,6 +18,7 @@
     "grammy": "^1.30.0"
   }
 }
+
 {
   "id": "pulse_sismique",
   "name": "Pulsation sismique",
@@ -31,6 +32,7 @@
     { "type": "zone_hazard", "durationDays": 2 }
   ]
 }
+
 {
   "meta": {
     "zonesCount": 500,
