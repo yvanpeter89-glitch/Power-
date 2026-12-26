@@ -11,3 +11,16 @@
     "grammy": "^1.30.0"
   }
 }
+{
+  "id": "pulse_sismique",
+  "name": "Pulsation sismique",
+  "category": "attaque",
+  "power": 35,
+  "range": "zone_courante",
+  "cooldownDays": 3,
+  "advancesTime": true,
+  "effects": [
+    { "type": "damage", "target": "enemy", "value": 35 },
+    { "type": "zone_hazard", "durationDays": 2 }
+  ]
+}
